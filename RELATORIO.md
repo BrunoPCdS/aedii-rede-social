@@ -48,23 +48,23 @@ A classe `TabelaHash` usa uma função polinomial de base 31 e encadeamento sepa
 
 ### Ordenação
 
-`OrdenadorMergeSort` implementa Merge Sort. No ranking, ordena por engajamento decrescente e, em empate, por `@usuario` crescente. Também ordena os tamanhos das comunidades.
+`OrdenadorMergeSort` implementa Merge Sort. No ranking, ordena por engajamento decrescente e, em empate, por `@usuario` crescente. Também ordena os tamanhos das comunidades. Pela a quantidade de usuarios(cerca de 2k) no csv, foi o algoritmo que mais achamos que faria sentido a ser usado por ter um desempenho previsivel.
 
 Não são usados `dict`, `set`, `heapq`, `sorted()`, `.sort()`, `bisect`, `collections` ou bibliotecas externas para implementar as estruturas solicitadas.
 
 ## 4. Complexidade
 
-Considere `V` usuários, `E` conexões, `P` posts, `D` datas distintas, `k` resultados pedidos, `C` comunidades e `R` posts retornados. As complexidades abaixo descrevem cada consulta depois que os índices são carregados. Cada execução também inclui a preparação dos índices, que custa `O(V + E + P log D)` em média.
+Considere `n` usuários, `E` conexões, `P` posts, `D` datas distintas, `k` resultados pedidos, `C` comunidades e `R` posts retornados. As complexidades abaixo descrevem cada consulta depois que os índices são carregados. Cada execução também inclui a preparação dos índices, que custa `O(n + E + P log D)` em média.
 
 | Comando | Complexidade da consulta | Motivo |
 |---|---:|---|
 | `buscar @usuario` | `O(1)` média | Busca hash e consulta contagens já acumuladas. No pior caso, muitas colisões tornam a busca linear no balde. |
-| `sugerir @usuario k` | `O(S + A + V log V)` | `S` é o número de contas seguidas pela pessoa e `A` é o total de arestas percorridas a partir dessas contas. A heap recebe até `V` candidatos. |
-| `comunidades` | `O(V + E + C log C)` | BFS percorre vértices e conexões; Merge Sort ordena os tamanhos dos componentes. |
+| `sugerir @usuario k` | `O(S + A + n log n)` | `S` é o número de contas seguidas pela pessoa e `A` é o total de arestas percorridas a partir dessas contas. A heap recebe até `n` candidatos. |
+| `comunidades` | `O(n + E + C log C)` | BFS percorre vértices e conexões; Merge Sort ordena os tamanhos dos componentes. |
 | `posts-entre data1 data2` | `O(log D + R)` | A AVL busca os ramos do intervalo e visita os posts encontrados. |
-| `top-seguidos k` | `O(V log V + k log V)` | Insere usuários na heap e remove até `k` máximos. |
+| `top-seguidos k` | `O(n log n + k log n)` | Insere usuários na heap e remove até `k` máximos. |
 | `top-curtidos k` | `O(P log P + k log P)` | Insere posts na heap e remove até `k` máximos. |
-| `ranking` | `O(V log V)` | Calcula o engajamento e ordena todos os usuários com Merge Sort. |
+| `ranking` | `O(n log n)` | `n` é o número de usuários; calcula o engajamento e ordena todos com Merge Sort. |
 
 ## 5. Testes executados
 
