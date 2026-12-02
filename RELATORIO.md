@@ -85,4 +85,12 @@ Os comandos foram executados no PowerShell, a partir da raiz do repositório. O 
 | JSON | `python py/main.py top-seguidos 2 --json` | Saída foi aceita pelo conversor JSON do PowerShell. |
 | Usuário inexistente | `python py/main.py buscar '@nao_existe'` | Mensagem clara e status 1. |
 | Datas invertidas | `python py/main.py posts-entre 2025-09-02 2025-09-01` | Mensagem de erro e status 1. |
+| Data inexistente no calendário | `python py/main.py posts-entre 2025-02-30 2025-03-01` | Mensagem de data inválida e status 1. |
+| Limite negativo | `python py/main.py sugerir '@henrique_nascimento' -1` | Mensagem clara e status 1. |
+| Intervalo vazio em JSON | `python py/main.py posts-entre 2024-01-01 2024-01-31 --json` | JSON válido: `[0, []]`. |
+| Limite zero | Validação direta de `listar_mais_seguidos(0)` e `listar_posts_mais_curtidos(0)` | As duas consultas devolveram listas vazias. |
+| Limite maior que os dados | Validação direta com limites 10 acima do total de usuários e posts | Devolveu 2.000 usuários e 20.000 posts, sem erro. |
+| Usuário isolado | Busca e sugestões para `@mariana_gomes` | Perfil sem seguidores e sem seguidos; sugestões vazias. |
+| Sugestões sem autor ou seguidos | Conferência das sugestões de `@henrique_nascimento` | Nenhuma sugestão era o próprio usuário ou uma conta que ele já seguia. |
+| Saída do menu | Seleção da opção `3` | Mostrou quantidade, tamanhos das comunidades e isolados com rótulos. |
 

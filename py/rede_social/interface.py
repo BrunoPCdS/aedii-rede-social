@@ -24,6 +24,7 @@ Exemplos:
 """
 
 
+# Confere o formato e a existência da data antes de qualquer comparação textual.
 def validar_data(texto):
     """Valida data ISO e retorna o texto comparável AAAA-MM-DD."""
     if len(texto) != 10 or texto[4] != "-" or texto[7] != "-":
@@ -35,6 +36,7 @@ def validar_data(texto):
     return texto
 
 
+# Converte limites de consultas e impede valores inválidos ou negativos.
 def converter_inteiro(texto, nome):
     """Converte limite não negativo ou gera erro compreensível."""
     try:
@@ -46,7 +48,63 @@ def converter_inteiro(texto, nome):
     return valor
 
 
-def executar_comando(argumentos, app=None):
+def exibir_resultado_formatado(comando, resultado):
+    """Mostra os dados de uma consulta do menu com rótulos fáceis de ler.
+
+    Recebe o comando executado e seu resultado no formato usado pela aplicação.
+    Não devolve valor; escreve os campos em linhas separadas no terminal.
+    """
+    if comando == "buscar":
+        usuario, nome, cadastro, seguindo, seguidores, quantidade_posts = resultado
+        print("Perfil do usuário")
+        print(f"  Usuário: {usuario}")
+        print(f"  Nome: {nome}")
+        print(f"  Cadastro: {cadastro}")
+        print(f"  Seguindo: {seguindo}")
+        print(f"  Seguidores: {seguidores}")
+        print(f"  Posts: {quantidade_posts}")
+    elif comando == "sugerir":
+        print(f"Sugestões encontradas: {len(resultado)}")
+        if not resultado:
+            print("  Nenhuma sugestão disponível.")
+        for usuario, nome, conexoes_comuns in resultado:
+            print(f"  {usuario} ({nome}) — {conexoes_comuns} conexões em comum")
+    elif comando == "comunidades":
+        quantidade, tamanhos, isolados = resultado
+        print(f"Comunidades encontradas: {quantidade}")
+        print("Tamanhos (da maior para a menor): " + ", ".join(map(str, tamanhos)))
+        print(f"Usuários isolados: {isolados}")
+    elif comando == "posts-entre":
+        quantidade, posts = resultado
+        print(f"Posts encontrados: {quantidade}")
+        if not posts:
+            print("  Nenhum post nesse período.")
+        for identificador, autor, data, curtidas, texto in posts:
+            print(f"  Post {identificador} | autor ID {autor} | {data} | {curtidas} curtidas")
+            print(f"    {texto}")
+    elif comando == "top-seguidos":
+        print(f"Usuários listados: {len(resultado)}")
+        if not resultado:
+            print("  Nenhum usuário para exibir.")
+        for posicao, (usuario, nome, seguidores) in enumerate(resultado, start=1):
+            print(f"  {posicao}. {usuario} ({nome}) — {seguidores} seguidores")
+    elif comando == "top-curtidos":
+        print(f"Posts listados: {len(resultado)}")
+        if not resultado:
+            print("  Nenhum post para exibir.")
+        for posicao, (identificador, autor, data, curtidas, texto) in enumerate(resultado, start=1):
+            print(f"  {posicao}. Post {identificador} | {autor} | {data} | {curtidas} curtidas")
+            print(f"     {texto}")
+    else:
+        print(f"Usuários no ranking: {len(resultado)}")
+        if not resultado:
+            print("  Nenhum usuário para exibir.")
+        for posicao, (engajamento, usuario, nome) in enumerate(resultado, start=1):
+            print(f"  {posicao}. {usuario} ({nome}) — engajamento {engajamento}")
+
+
+# Interpreta o comando, chama a operação adequada e imprime texto ou JSON.
+def executar_comando(argumentos, aplicacao=None, exibir_detalhado=False):
     """Valida argumentos e executa uma consulta; retorna dados simples."""
     json_saida = "--json" in argumentos
     argumentos = [item for item in argumentos if item != "--json"]
@@ -54,28 +112,29 @@ def executar_comando(argumentos, app=None):
         print(AJUDA)
         return 0
 
-    if app is None:
+    # Carrega os dados somente quando a chamada ainda não tem aplicação pronta.
+    if aplicacao is None:
         usuarios, conexoes, posts = carregar_dados()
-        app = AplicacaoRedeSocial(usuarios, conexoes, posts)
+        aplicacao = AplicacaoRedeSocial(usuarios, conexoes, posts)
     comando = argumentos[0].lower()
     parametros = argumentos[1:]
 
     if comando == "buscar" and len(parametros) == 1:
-        resultado = app.buscar_usuario(parametros[0])
+        resultado = aplicacao.buscar_usuario(parametros[0])
         if resultado is None:
             raise ValueError("Usuário não encontrado: " + parametros[0])
     elif comando == "sugerir" and len(parametros) == 2:
-        resultado = app.sugerir_usuarios(parametros[0], converter_inteiro(parametros[1], "k"))
+        resultado = aplicacao.sugerir_usuarios(parametros[0], converter_inteiro(parametros[1], "k"))
     elif comando == "comunidades" and not parametros:
-        resultado = app.listar_comunidades()
+        resultado = aplicacao.listar_comunidades()
     elif comando == "posts-entre" and len(parametros) == 2:
         inicio = validar_data(parametros[0])
         fim = validar_data(parametros[1])
-        resultado = app.buscar_posts_por_periodo(inicio, fim)
+        resultado = aplicacao.buscar_posts_por_periodo(inicio, fim)
     elif comando == "top-seguidos" and len(parametros) == 1:
-        resultado = app.listar_mais_seguidos(converter_inteiro(parametros[0], "k"))
+        resultado = aplicacao.listar_mais_seguidos(converter_inteiro(parametros[0], "k"))
     elif comando == "top-curtidos" and len(parametros) == 1:
-        resultado = app.listar_posts_mais_curtidos(converter_inteiro(parametros[0], "k"))
+        resultado = aplicacao.listar_posts_mais_curtidos(converter_inteiro(parametros[0], "k"))
     elif comando == "ranking":
         if not parametros:
             limite = 20
@@ -86,22 +145,26 @@ def executar_comando(argumentos, app=None):
         else:
             print(AJUDA, file=sys.stderr)
             raise ValueError("Use ranking ou ranking --limite N.")
-        resultado = app.gerar_ranking(limite)
+        resultado = aplicacao.gerar_ranking(limite)
     else:
         print(AJUDA, file=sys.stderr)
         raise ValueError("Comando ou quantidade de parâmetros inválida.")
 
-    if json_saida:
+    # A CLI mantém sua saída simples ou JSON; o menu usa rótulos explicativos.
+    if exibir_detalhado:
+        exibir_resultado_formatado(comando, resultado)
+    elif json_saida:
         print(json.dumps(resultado, ensure_ascii=False))
     else:
         print(resultado)
     return 0
 
 
+# Exibe as opções, converte a escolha em argumentos e reaproveita a aplicação.
 def iniciar_menu():
     """Mostra um menu interativo e reutiliza a aplicação entre consultas."""
     usuarios, conexoes, posts = carregar_dados()
-    app = AplicacaoRedeSocial(usuarios, conexoes, posts)
+    aplicacao = AplicacaoRedeSocial(usuarios, conexoes, posts)
     opcoes = (
         "1. Buscar usuário",
         "2. Sugerir usuários",
@@ -113,7 +176,9 @@ def iniciar_menu():
     )
 
     while True:
-        print("\033[2J\033[H", end="")
+        # Evita códigos ANSI que apareciam como texto em terminais integrados.
+        print()
+        print("-" * 48)
         print("+----------------------------------------------+")
         print("|          Rede Social - Menu Principal        |")
         print("+----------------------------------------------+")
@@ -127,7 +192,7 @@ def iniciar_menu():
             return 0
         if opcao not in ("1", "2", "3", "4", "5", "6", "7"):
             print("Opção inválida.")
-            input("\nPressione Enter para continuar...")
+            input("\nPressione somente Enter para voltar ao menu...")
             continue
 
         if opcao == "1":
@@ -155,12 +220,13 @@ def iniciar_menu():
                 argumentos.extend(["--limite", limite])
 
         try:
-            executar_comando(argumentos, app)
+            executar_comando(argumentos, aplicacao, exibir_detalhado=True)
         except ValueError as erro:
             print("Erro: " + str(erro))
-        input("\nPressione Enter para continuar...")
+        input("\nPressione somente Enter para voltar ao menu...")
 
 
+# Decide entre o menu interativo e o modo de comando e retorna o status final.
 def iniciar_interface():
     """Executa a CLI e converte erros de entrada em status 1."""
     if not sys.argv[1:]:
