@@ -46,7 +46,7 @@ def converter_inteiro(texto, nome):
     return valor
 
 
-def executar_comando(argumentos):
+def executar_comando(argumentos, app=None):
     """Valida argumentos e executa uma consulta; retorna dados simples."""
     json_saida = "--json" in argumentos
     argumentos = [item for item in argumentos if item != "--json"]
@@ -54,8 +54,9 @@ def executar_comando(argumentos):
         print(AJUDA)
         return 0
 
-    usuarios, conexoes, posts = carregar_dados()
-    app = AplicacaoRedeSocial(usuarios, conexoes, posts)
+    if app is None:
+        usuarios, conexoes, posts = carregar_dados()
+        app = AplicacaoRedeSocial(usuarios, conexoes, posts)
     comando = argumentos[0].lower()
     parametros = argumentos[1:]
 
@@ -97,8 +98,77 @@ def executar_comando(argumentos):
     return 0
 
 
+def iniciar_menu():
+    """Mostra um menu interativo e reutiliza a aplicação entre consultas."""
+    usuarios, conexoes, posts = carregar_dados()
+    app = AplicacaoRedeSocial(usuarios, conexoes, posts)
+    opcoes = (
+        "1. Buscar usuário",
+        "2. Sugerir usuários",
+        "3. Mostrar comunidades",
+        "4. Buscar posts por período",
+        "5. Top usuários com mais seguidores",
+        "6. Top posts com mais curtidas",
+        "7. Mostrar ranking",
+    )
+
+    while True:
+        print("\033[2J\033[H", end="")
+        print("+----------------------------------------------+")
+        print("|          Rede Social - Menu Principal        |")
+        print("+----------------------------------------------+")
+        for descricao in opcoes:
+            print(descricao)
+        print("0. Finalizar programa")
+
+        opcao = input("\nEscolha uma opção: ").strip()
+        if opcao == "0":
+            print("Fim do programa.")
+            return 0
+        if opcao not in ("1", "2", "3", "4", "5", "6", "7"):
+            print("Opção inválida.")
+            input("\nPressione Enter para continuar...")
+            continue
+
+        if opcao == "1":
+            argumentos = ["buscar", input("Nome de usuário (ex.: @ana): ").strip()]
+        elif opcao == "2":
+            usuario = input("Nome de usuário (ex.: @ana): ").strip()
+            limite = input("Quantidade de sugestões: ").strip()
+            argumentos = ["sugerir", usuario, limite]
+        elif opcao == "3":
+            argumentos = ["comunidades"]
+        elif opcao == "4":
+            inicio = input("Data inicial (AAAA-MM-DD): ").strip()
+            fim = input("Data final (AAAA-MM-DD): ").strip()
+            argumentos = ["posts-entre", inicio, fim]
+        elif opcao == "5":
+            limite = input("Quantidade de usuários: ").strip()
+            argumentos = ["top-seguidos", limite]
+        elif opcao == "6":
+            limite = input("Quantidade de posts: ").strip()
+            argumentos = ["top-curtidos", limite]
+        else:
+            limite = input("Limite do ranking (Enter para 20): ").strip()
+            argumentos = ["ranking"]
+            if limite:
+                argumentos.extend(["--limite", limite])
+
+        try:
+            executar_comando(argumentos, app)
+        except ValueError as erro:
+            print("Erro: " + str(erro))
+        input("\nPressione Enter para continuar...")
+
+
 def iniciar_interface():
     """Executa a CLI e converte erros de entrada em status 1."""
+    if not sys.argv[1:]:
+        try:
+            return iniciar_menu()
+        except (EOFError, KeyboardInterrupt):
+            print("\nPrograma finalizado.")
+            return 0
     try:
         return executar_comando(sys.argv[1:])
     except ValueError as erro:

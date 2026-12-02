@@ -15,7 +15,7 @@ O programa implementa as consultas pedidas nas seções 3.1 a 3.7 do README:
 - Busca de posts por intervalo inclusivo de datas, em ordem cronológica, exibindo a quantidade encontrada.
 - Listas de usuários com mais seguidores e posts com mais curtidas.
 - Ranking de engajamento, com desempate alfabético pelo nome de usuário.
-- Interface de linha de comando com ajuda, validação de parâmetros, saída JSON e códigos de saída apropriados.
+- Menu interativo numerado, além da interface de linha de comando com ajuda, validação de parâmetros, saída JSON e códigos de saída apropriados.
 
 ## 2. Organização do código
 
@@ -23,7 +23,7 @@ O programa implementa as consultas pedidas nas seções 3.1 a 3.7 do README:
 - `py/main.py`: ponto de entrada conforme os exemplos do README.
 - `py/rede_social/estruturas.py`: implementa `TabelaHash`, `HeapMaxima`, `GrafoSeguidores`, `NoAVLDePosts`, `ArvoreAVLDePosts` e `OrdenadorMergeSort`.
 - `py/rede_social/aplicacao.py`: monta os índices e executa as operações da rede social usando as estruturas próprias.
-- `py/rede_social/interface.py`: interpreta os argumentos, valida entradas e imprime texto ou JSON.
+- `py/rede_social/interface.py`: mostra o menu quando iniciado sem argumentos; também interpreta comandos, valida entradas e imprime texto ou JSON. No menu, os índices são carregados uma vez e reutilizados entre consultas.
 - `py/rede_social/__init__.py`: declara o pacote Python.
 
 As classes e funções receberam nomes em português que descrevem sua responsabilidade. A leitura dos CSVs fica separada dos algoritmos, e a interface fica separada das consultas.
