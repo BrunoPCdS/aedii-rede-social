@@ -1,4 +1,3 @@
-"""Ponto de entrada da Rede Social Simplificada."""
 
 import sys
 

@@ -166,6 +166,9 @@ class GrafoSeguidores:
             limite: máximo de sugestões para devolver.
         Returns:
             Lista de pares [índice do candidato, conexões em comum].
+        Complexity:
+            O(S + A + V log V), com S seguidos, A arestas percorridas e
+            V vértices.
         """
         quantidade = len(self.ids_usuarios)
         ja_segue = [False] * quantidade
@@ -342,6 +345,8 @@ class ArvoreAVLDePosts:
             resultado: lista que recebe os posts encontrados.
         Returns:
             Não retorna valor. Visita os ramos possíveis e os R posts encontrados.
+        Complexity:
+            O(log D + R) para D datas indexadas e R posts encontrados.
         """
         if no is None:
             return

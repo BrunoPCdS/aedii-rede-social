@@ -26,7 +26,15 @@ Exemplos:
 
 # Confere o formato e a existência da data antes de qualquer comparação textual.
 def validar_data(texto):
-    """Valida data ISO e retorna o texto comparável AAAA-MM-DD."""
+    """Valida uma data ISO antes de comparações textuais.
+
+    Args:
+        texto: data que deve estar no formato AAAA-MM-DD e existir no calendário.
+    Returns:
+        A própria data validada.
+    Raises:
+        ValueError: se o formato ou a data forem inválidos.
+    """
     if len(texto) != 10 or texto[4] != "-" or texto[7] != "-":
         raise ValueError("Data inválida; use AAAA-MM-DD.")
     try:
@@ -38,7 +46,16 @@ def validar_data(texto):
 
 # Converte limites de consultas e impede valores inválidos ou negativos.
 def converter_inteiro(texto, nome):
-    """Converte limite não negativo ou gera erro compreensível."""
+    """Converte um argumento para inteiro não negativo.
+
+    Args:
+        texto: valor recebido pela linha de comando.
+        nome: nome do parâmetro usado na mensagem de erro.
+    Returns:
+        O inteiro convertido.
+    Raises:
+        ValueError: se o valor não for inteiro ou for negativo.
+    """
     try:
         valor = int(texto)
     except ValueError as erro:
@@ -51,8 +68,14 @@ def converter_inteiro(texto, nome):
 def exibir_resultado_formatado(comando, resultado):
     """Mostra os dados de uma consulta do menu com rótulos fáceis de ler.
 
-    Recebe o comando executado e seu resultado no formato usado pela aplicação.
-    Não devolve valor; escreve os campos em linhas separadas no terminal.
+    Args:
+        comando: nome da consulta que foi executada.
+        resultado: dados devolvidos pela aplicação para essa consulta.
+    Returns:
+        Não devolve valor; mostra os dados no terminal.
+    Complexity:
+        Depende da quantidade de itens exibidos; percorre uma vez as listas
+        que aparecem no resultado.
     """
     if comando == "buscar":
         usuario, nome, cadastro, seguindo, seguidores, quantidade_posts = resultado
@@ -105,7 +128,17 @@ def exibir_resultado_formatado(comando, resultado):
 
 # Interpreta o comando, chama a operação adequada e imprime texto ou JSON.
 def executar_comando(argumentos, aplicacao=None, exibir_detalhado=False):
-    """Valida argumentos e executa uma consulta; retorna dados simples."""
+    """Valida argumentos, executa uma consulta e imprime o resultado.
+
+    Args:
+        argumentos: comando e parâmetros, normalmente recebidos de sys.argv.
+        aplicacao: aplicação já carregada; se omitida, os CSVs são carregados.
+        exibir_detalhado: usa rótulos do menu em vez da saída simples/JSON.
+    Returns:
+        Código 0 em caso de sucesso.
+    Raises:
+        ValueError: para comando, parâmetro ou usuário inválido.
+    """
     json_saida = "--json" in argumentos
     argumentos = [item for item in argumentos if item != "--json"]
     if not argumentos or argumentos[0] in ("ajuda", "--help", "-h"):
@@ -162,7 +195,9 @@ def executar_comando(argumentos, aplicacao=None, exibir_detalhado=False):
 
 # Exibe as opções, converte a escolha em argumentos e reaproveita a aplicação.
 def iniciar_menu():
-    """Mostra um menu interativo e reutiliza a aplicação entre consultas."""
+    """Mostra o menu interativo e reutiliza os índices entre consultas.
+
+    """
     usuarios, conexoes, posts = carregar_dados()
     aplicacao = AplicacaoRedeSocial(usuarios, conexoes, posts)
     opcoes = (
@@ -228,7 +263,12 @@ def iniciar_menu():
 
 # Decide entre o menu interativo e o modo de comando e retorna o status final.
 def iniciar_interface():
-    """Executa a CLI e converte erros de entrada em status 1."""
+    """Escolhe o menu ou a CLI e converte erros de entrada em status 1.
+
+    Returns:
+        Código de saída 0 para sucesso e 1 para erro de comando ou parâmetro.
+
+    """
     if not sys.argv[1:]:
         try:
             return iniciar_menu()

@@ -24,33 +24,55 @@ O programa implementa as consultas pedidas nas seções 3.1 a 3.7 do README:
 - `py/rede_social/estruturas.py`: implementa `TabelaHash`, `HeapMaxima`, `GrafoSeguidores`, `NoAVLDePosts`, `ArvoreAVLDePosts` e `OrdenadorMergeSort`.
 - `py/rede_social/aplicacao.py`: monta os índices e executa as operações da rede social usando as estruturas próprias.
 - `py/rede_social/interface.py`: mostra o menu quando iniciado sem argumentos; também interpreta comandos, valida entradas e imprime texto ou JSON. No menu, os índices são carregados uma vez e reutilizados entre consultas.
-- `py/rede_social/__init__.py`: declara o pacote Python.
 
-As classes e funções receberam nomes em português que descrevem sua responsabilidade. A leitura dos CSVs fica separada dos algoritmos, e a interface fica separada das consultas.
 
 ## 3. Escolhas de implementação
 
 ### Tabela hash
 
-A classe `TabelaHash` usa uma função polinomial de base 31 e encadeamento separado para colisões. O tamanho padrão é 4099 baldes. A estrutura indexa nomes de usuário e IDs, permitindo localizar registros e índices sem percorrer a lista completa.
+A classe `TabelaHash` foi escolhida para encontrar usuários e IDs sem percorrer todas as listas de registros. A função de hash transforma cada chave em uma posição: lê os caracteres, multiplica o valor acumulado por 31 e soma o código do caractere. Escolhemos essa conta por ser simples de implementar e por considerar todos os caracteres da chave.
 
-### Grafo
+O tamanho padrão é 4099 posições, um pouco mais que o dobro dos 2.000 usuários previstos. A ideia é deixar espaço para as chaves e reduzir a quantidade média de colisões. Cada posição guarda uma lista; se chaves diferentes caírem na mesma posição, elas ficam nessa lista. Assim, a busca média é O(1), embora possa chegar a O(n) se muitas chaves colidirem.
 
-`GrafoSeguidores` representa cada usuário por um índice e mantém listas de adjacência para quem ele segue e para quem o segue. As sugestões percorrem caminhos de duas arestas e contam conexões em comum. As comunidades usam BFS e percorrem as duas listas para tratar as relações como não dirigidas.
+### Grafo e busca
+
+`GrafoSeguidores` usa listas de adjacência: para cada usuário, guarda quem ele segue e quem o segue. Escolhemos essa representação porque a rede tem muito menos conexões do que teria uma ligação entre todos os pares de usuários; as listas armazenam somente as conexões existentes e permitem percorrer diretamente os vizinhos.
+
+Para sugerir pessoas, percorremos os usuários a distância dois (quem é seguido por alguém que o usuário já segue), contamos quantas conexões em comum cada candidato tem e excluímos o próprio usuário e quem ele já segue. A heap máxima ajuda a retirar primeiro os candidatos com maior pontuação. Essa escolha sucessiva do melhor candidato tem uma ideia gulosa, mas a estrutura usada para organizar os candidatos é a heap.
+
+Para encontrar comunidades, escolhemos a busca em largura (BFS), que usa uma fila e visita os vizinhos de cada usuário até terminar o componente. Marcamos cada usuário visitado para não repetir o trabalho nem ficar presos em ciclos. A busca em profundidade (DFS) também poderia encontrar os componentes, mas usamos BFS por ser uma forma direta de percorrer a rede com uma fila.
+
+Não usamos Dijkstra porque o projeto não pede caminhos de menor custo e as conexões não têm pesos. O que precisamos é encontrar quem está conectado a quem e sugerir candidatos a duas conexões de distância, então BFS e a contagem de caminhos de duas arestas atendem às tarefas.
 
 ### Heap
 
-`HeapMaxima` é uma heap binária de máximo: o item de maior prioridade fica na raiz. Os comandos top inserem os candidatos na heap e removem os maiores até chegar a `k` ou esgotar os itens.
+`HeapMaxima` foi escolhida porque as tarefas `top-seguidos` e `top-curtidos` precisam mostrar primeiro os maiores valores. A heap mantém o maior item na raiz; assim, removemos repetidamente o usuário ou post com maior prioridade até chegar a `k` resultados ou acabar os itens. A mesma heap é usada para ordenar as sugestões pela quantidade de conexões em comum.
 
 ### Árvore AVL
 
-`ArvoreAVLDePosts` indexa os posts pela data e agrupa no mesmo nó os posts do mesmo dia. As rotações mantêm a árvore balanceada. A consulta de intervalo só desce para os ramos que podem conter datas dentro dos limites.
+`ArvoreAVLDePosts` guarda os posts pela data, reunindo no mesmo nó os posts publicados no mesmo dia. Escolhemos AVL porque as rotações mantêm a árvore balanceada, evitando que ela fique parecida com uma lista. Isso permite inserir posts e procurar um intervalo sem percorrer todas as datas: a busca segue apenas os ramos que podem estar dentro dos limites.
 
 ### Ordenação
 
-`OrdenadorMergeSort` implementa Merge Sort. No ranking, ordena por engajamento decrescente e, em empate, por `@usuario` crescente. Também ordena os tamanhos das comunidades. Pela a quantidade de usuarios(cerca de 2k) no csv, foi o algoritmo que mais achamos que faria sentido a ser usado por ter um desempenho previsivel.
+`OrdenadorMergeSort` foi escolhido para ordenar o ranking e os tamanhos das comunidades. O Merge Sort tem custo O(n log n) mesmo no pior caso, então seu tempo é previsível para a quantidade de dados do projeto. No ranking, usamos engajamento decrescente e `@usuario` crescente para desempatar.
 
 Não são usados `dict`, `set`, `heapq`, `sorted()`, `.sort()`, `bisect`, `collections` ou bibliotecas externas para implementar as estruturas solicitadas.
+
+### API de linha de comando
+
+Os exemplos abaixo foram executados com `--json`; os resultados estão no formato JSON produzido pelo programa. Em resultados longos, a saída é resumida e a omissão é indicada por `...`.
+
+| Comando e parâmetros | Exemplo de chamada | Saída observada |
+|---|---|---|
+| `buscar @usuario` | `python py/main.py buscar '@henrique_nascimento' --json` | `["@henrique_nascimento", "Henrique Nascimento", "2022-10-26", 10, 12, 8]` |
+| `sugerir @usuario k` | `python py/main.py sugerir '@henrique_nascimento' 2 --json` | `[["@mateus_pereira2", "Mateus Pereira", 2], ["@sofia_freitas", "Sofia Freitas", 2]]` |
+| `comunidades` | `python py/main.py comunidades --json` | `[76, [930, 620, 310, ...], 58]` — 76 componentes, tamanhos em ordem decrescente e 58 isolados. |
+| `posts-entre data1 data2` | `python py/main.py posts-entre 2024-01-01 2024-01-31 --json` | `[0, []]` |
+| `top-seguidos k` | `python py/main.py top-seguidos 3 --json` | `[["@nicolas_mendes", "Nicolas Mendes", 110], ["@renata_pinto", "Renata Pinto", 109], ["@mariana_costa", "Mariana Costa", 109]]` |
+| `top-curtidos k` | `python py/main.py top-curtidos 3 --json` | `[["7571", "@zeca_pinto", "2025-06-16", 2988, "De jogo de fim viagem livro caf\u00e9 bom \u00e1rvore cansado estruturas"], ["17974", "@ursula_martins", "2025-01-17", 1274, "Sol caf\u00e9 finalmente ontem sabe algoritmo ruim"], ["11454", "@renata_souza2", "2026-06-03", 789, "Dados viagem algoritmo academia"]]` |
+| `ranking [--limite N]` | `python py/main.py ranking --limite 3 --json` | `[[3012, "@zeca_pinto", "Zeca Pinto"], [1301, "@ursula_martins", "Úrsula Martins"], [939, "@renata_souza2", "Renata Souza"]]` |
+
+`ajuda` lista os comandos. A opção `--json` troca a saída legível por JSON. Erros de validação são apresentados em mensagem clara e encerram a execução com status diferente de zero.
 
 ## 4. Complexidade
 
@@ -58,7 +80,7 @@ Considere `n` usuários, `E` conexões, `P` posts, `D` datas distintas, `k` resu
 
 | Comando | Complexidade da consulta | Motivo |
 |---|---:|---|
-| `buscar @usuario` | `O(1)` média | Busca hash e consulta contagens já acumuladas. No pior caso, muitas colisões tornam a busca linear no balde. |
+| `buscar @usuario` | `O(1)` média | Busca hash e consulta contagens já acumuladas. No pior caso, muitas colisões tornam a busca linear na lista de uma posição da tabela. |
 | `sugerir @usuario k` | `O(S + A + n log n)` | `S` é o número de contas seguidas pela pessoa e `A` é o total de arestas percorridas a partir dessas contas. A heap recebe até `n` candidatos. |
 | `comunidades` | `O(n + E + C log C)` | BFS percorre vértices e conexões; Merge Sort ordena os tamanhos dos componentes. |
 | `posts-entre data1 data2` | `O(log D + R)` | A AVL busca os ramos do intervalo e visita os posts encontrados. |
@@ -92,5 +114,6 @@ Os comandos foram executados no PowerShell, a partir da raiz do repositório. O 
 | Limite maior que os dados | Validação direta com limites 10 acima do total de usuários e posts | Devolveu 2.000 usuários e 20.000 posts, sem erro. |
 | Usuário isolado | Busca e sugestões para `@mariana_gomes` | Perfil sem seguidores e sem seguidos; sugestões vazias. |
 | Sugestões sem autor ou seguidos | Conferência das sugestões de `@henrique_nascimento` | Nenhuma sugestão era o próprio usuário ou uma conta que ele já seguia. |
+| `k` maior que candidatos | `python py/main.py sugerir '@henrique_nascimento' 999 --json` | Retornou os 65 candidatos disponíveis, sem erro; não tentou completar até 999. |
 | Saída do menu | Seleção da opção `3` | Mostrou quantidade, tamanhos das comunidades e isolados com rótulos. |
 

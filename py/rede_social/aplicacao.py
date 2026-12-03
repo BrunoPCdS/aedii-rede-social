@@ -11,10 +11,22 @@ from .estruturas import (
 
 # Esta classe liga os dados carregados às estruturas e às consultas do programa.
 class AplicacaoRedeSocial:
+    """Coordena os dados carregados, os índices e as consultas da rede social."""
 
     # Monta índices e estruturas uma vez para que as consultas possam reutilizá-los.
     def __init__(self, usuarios, conexoes, posts):
-        """Indexa registros uma vez para reutilizar nas consultas."""
+        """Prepara as estruturas que serão usadas nas consultas.
+
+        Args:
+            usuarios: lista de registros dos usuários.
+            conexoes: lista de relações; cada uma informa quem segue quem.
+            posts: lista de registros das publicações.
+        Returns:
+            Não retorna valor. Guarda os dados organizados para as consultas.
+        Complexity:
+            Em média, O(n + E + P log D): percorre usuários e conexões e
+            insere os posts na árvore AVL, que tem D datas diferentes.
+        """
         self.usuarios = usuarios
         self.conexoes = conexoes
         self.posts = posts
@@ -54,7 +66,17 @@ class AplicacaoRedeSocial:
 
     # Consulta a tabela hash e combina o perfil com contagens do grafo e dos posts.
     def buscar_usuario(self, nome_usuario):
-        """Retorna perfil e contagens em tempo médio constante após a carga."""
+        """Procura um usuário e devolve seu perfil com algumas contagens.
+
+        Args:
+            nome_usuario: @usuario que será procurado.
+        Returns:
+            Lista [@usuario, nome, cadastro, seguidos, seguidores, posts],
+            ou None se esse usuário não estiver cadastrado.
+        Complexity:
+            As buscas nas tabelas hash são O(1) em média, além do tempo para
+            calcular o índice da chave.
+        """
         usuario = self.tabela_usuarios.buscar(nome_usuario)
         if usuario is None:
             return None
@@ -68,7 +90,20 @@ class AplicacaoRedeSocial:
 
     # Verifica o usuário, pede sugestões ao grafo e transforma índices em perfis.
     def sugerir_usuarios(self, nome_usuario, limite):
-        """Retorna sugestões [@usuario, conexões em comum]."""
+        """Sugere usuários que a pessoa ainda não segue.
+
+        Args:
+            nome_usuario: @usuario para quem serão feitas as sugestões.
+            limite: máximo de sugestões que serão devolvidas.
+        Returns:
+            Lista de [@usuario, nome, conexões em comum], da maior pontuação
+            para a menor.
+        Raises:
+            ValueError: se não houver um usuário com esse @usuario.
+        Complexity:
+            O(S + A + n log n), onde S é quantas contas a pessoa segue,
+            A é quantas conexões são percorridas e n é o total de usuários.
+        """
         usuario = self.tabela_usuarios.buscar(nome_usuario)
         if usuario is None:
             raise ValueError("Usuário não encontrado: " + nome_usuario)
@@ -82,13 +117,34 @@ class AplicacaoRedeSocial:
 
     # Devolve o total de componentes, seus tamanhos e a quantidade de isolados.
     def listar_comunidades(self):
-        """Retorna [quantidade, tamanhos decrescentes, isolados]."""
+        """Agrupa usuários conectados, sem considerar a direção das relações.
+
+        Returns:
+            Lista [quantidade de comunidades, tamanhos do maior para o menor,
+            quantidade de usuários isolados].
+        Complexity:
+            O(n + E + C log C): a busca percorre usuários e conexões, depois
+            ordena os tamanhos das C comunidades.
+        """
         tamanhos, isolados = self.grafo.encontrar_comunidades()
         return [len(tamanhos), tamanhos, isolados]
 
     # Valida a ordem das datas e consulta apenas o intervalo correspondente na AVL.
     def buscar_posts_por_periodo(self, inicio, fim):
-        """Retorna posts inclusivos entre datas ISO em ordem cronológica."""
+        """Procura publicações entre duas datas, incluindo os limites.
+
+        Args:
+            inicio: primeira data permitida, no formato AAAA-MM-DD.
+            fim: última data permitida, no formato AAAA-MM-DD.
+        Returns:
+            Lista [quantidade encontrada, registros dos posts], em ordem de
+            data.
+        Raises:
+            ValueError: se inicio vier depois de fim.
+        Complexity:
+            O(log D + R), onde D é o número de datas na árvore e R é o
+            número de posts encontrados.
+        """
         if inicio > fim:
             raise ValueError("A data inicial deve ser menor ou igual à final.")
         resultado = []
@@ -97,7 +153,16 @@ class AplicacaoRedeSocial:
 
     # Usa a heap de máximo para retirar usuários pela contagem de seguidores.
     def listar_mais_seguidos(self, limite):
-        """Retorna até limite usuários com maior número de seguidores."""
+        """Lista primeiro os usuários que têm mais seguidores.
+
+        Args:
+            limite: máximo de usuários que serão listados.
+        Returns:
+            Lista de [@usuario, nome, número de seguidores].
+        Complexity:
+            O(n log n + k log n), onde n é o total de usuários e k é quantos
+            serão devolvidos.
+        """
         heap = HeapMaxima()
         for indice, usuario in enumerate(self.usuarios):
             heap.inserir(self.grafo.quantidade_seguidores[indice], usuario)
@@ -110,7 +175,16 @@ class AplicacaoRedeSocial:
 
     # Usa a heap para selecionar posts por curtidas e acrescenta o nome do autor.
     def listar_posts_mais_curtidos(self, limite):
-        """Retorna até limite posts com mais curtidas."""
+        """Lista primeiro as publicações que têm mais curtidas.
+
+        Args:
+            limite: máximo de publicações que serão listadas.
+        Returns:
+            Lista de [id, @autor, data, curtidas, texto].
+        Complexity:
+            O(P log P + k log P), onde P é o total de posts e k é quantos
+            serão devolvidos.
+        """
         heap = HeapMaxima()
         for post in self.posts:
             heap.inserir(int(post[3]), post)
@@ -124,7 +198,16 @@ class AplicacaoRedeSocial:
 
     # Calcula engajamento e ordena por pontuação e nome usando o Merge Sort próprio.
     def gerar_ranking(self, limite=20):
-        """Ordena engajamento desc. e @usuario asc. por Merge Sort."""
+        """Monta o ranking de engajamento dos usuários.
+
+        Args:
+            limite: máximo de posições no resultado; o padrão é 20.
+        Returns:
+            Lista de [engajamento, @usuario, nome], do maior engajamento
+            para o menor. Em caso de empate, usa o @usuario.
+        Complexity:
+            O(n log n), onde n é o total de usuários, por causa da ordenação.
+        """
         ranking = []
         for indice, usuario in enumerate(self.usuarios):
             engajamento = self.grafo.quantidade_seguidores[indice] * 2 + self.curtidas_por_usuario[indice]
@@ -136,7 +219,18 @@ class AplicacaoRedeSocial:
 
     # Devolve o número de contas seguidas ou informa quando o usuário não existe.
     def contar_seguidos(self, nome_usuario):
-        """Retorna quantas contas o usuário segue."""
+        """Conta quantas contas são seguidas por esse usuário.
+
+        Args:
+            nome_usuario: @usuario que será procurado.
+        Returns:
+            Quantidade de contas que ele segue.
+        Raises:
+            ValueError: se não houver um usuário com esse @usuario.
+        Complexity:
+            A busca na tabela hash é O(1) em média, além do tempo para
+            calcular o índice da chave.
+        """
         registro = self.tabela_usuarios.buscar(nome_usuario)
         if registro is None:
             raise ValueError("Usuário não encontrado: " + nome_usuario)
